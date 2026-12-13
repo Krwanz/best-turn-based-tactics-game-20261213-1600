@@ -4,8 +4,10 @@
 export function createAudio() {
   let context = null;
   let muted = false;
+  let unlocked = false; // no AudioContext before the first user gesture
 
   function ensure() {
+    if (!unlocked) return null;
     if (!context) {
       try { context = new (window.AudioContext || window.webkitAudioContext)(); } catch { context = null; }
     }
@@ -47,7 +49,7 @@ export function createAudio() {
   }
 
   return {
-    unlock: ensure,
+    unlock() { unlocked = true; ensure(); },
     toggleMute() { muted = !muted; return muted; },
     isMuted: () => muted,
     select() { tone(660, 0.07, { type: 'triangle', gain: 0.06 }); },

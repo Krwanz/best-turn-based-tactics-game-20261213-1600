@@ -427,10 +427,11 @@ function drawBoard(ctx, view) {
   if (view.moveTiles) {
     for (const tile of view.moveTiles.values()) {
       if (battle.active && tile.x === battle.active.x && tile.y === battle.active.y) continue;
-      tileRect(tile.x, tile.y, PALETTE.moveFill, null);
+      tileRect(tile.x, tile.y, PALETTE.moveFill, PALETTE.moveEdge, 1.6);
       const c = tileCenter(tile.x, tile.y);
-      ctx.fillStyle = 'rgba(200,238,255,0.85)';
-      ctx.beginPath(); ctx.arc(c.x, c.y, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(220,244,255,0.95)';
+      ctx.beginPath(); ctx.arc(c.x, c.y + 20, 3.6, 0, Math.PI * 2); ctx.fill();
+      text(ctx, tile.cost + '', c.x + 22, c.y - 20, '800 11px "Segoe UI", sans-serif', 'rgba(220,244,255,0.9)', 'center');
     }
   }
   if (view.attackTiles) {
@@ -506,10 +507,14 @@ function drawTurnOrder(ctx, view) {
     ctx.fill();
     ctx.strokeStyle = isNow ? PALETTE.goldBright : unit.side === 'ally' ? PALETTE.allyDeep : PALETTE.foeDeep;
     ctx.lineWidth = isNow ? 2.6 : 1.6; ctx.stroke();
-    drawUnitFigure(ctx, { ...unit, flash: 0 }, x + w / 2, y + 21, 0.52, view.time, { still: true });
-    text(ctx, unit.def.short, x + w / 2, y + h - 6, '800 8.5px "Segoe UI", sans-serif',
+    drawUnitFigure(ctx, { ...unit, flash: 0 }, x + w / 2, y + 23, 0.5, view.time, { still: true });
+    text(ctx, unit.def.short, x + w / 2, y + h - 5, '800 8.5px "Segoe UI", sans-serif',
       unit.side === 'ally' ? '#a8dcff' : '#ffb0b0', 'center');
-    if (isNow) text(ctx, 'NOW', x + w / 2, y - 1, '800 9px "Segoe UI", sans-serif', PALETTE.goldBright, 'center');
+    if (isNow) {
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, x + w / 2 - 15, y + 2, 30, 12, 6); ctx.fill();
+      text(ctx, 'NOW', x + w / 2, y + 8.5, '800 9px "Segoe UI", sans-serif', '#3a2a08', 'center');
+    }
   });
   if (battle.active?.side === 'foe') {
     text(ctx, 'Enemy acting...', 772, 81, FONT.small, PALETTE.bad, 'right');
@@ -563,15 +568,15 @@ function drawForecast(ctx, view, x, y, w) {
   text(ctx, preview.damage + ' dmg', x + 176, y + 84, '800 30px Georgia, serif', PALETTE.parchment);
   text(ctx, 'crit ' + preview.crit + '%', x + 300, y + 92, FONT.small, PALETTE.parchmentDim);
   if (preview.kill) text(ctx, '☠ LETHAL', x + w - 16, y + 84, '800 18px "Segoe UI", sans-serif', PALETTE.bad, 'right');
-  let ly = y + 116;
-  for (const [label, value] of preview.lines.slice(0, 2)) {
+  let ly = y + 112;
+  for (const [label, value] of preview.lines.slice(0, 3)) {
     text(ctx, label, x + 16, ly, FONT.tiny, PALETTE.parchmentDim);
     text(ctx, value, x + 190, ly, FONT.tiny, PALETTE.parchment);
-    ly += 16;
+    ly += 15;
   }
   const targetHp = previewTarget.hp + previewTarget.shield;
   text(ctx, 'Target HP ' + targetHp + ' → ' + Math.max(0, targetHp - preview.damage),
-    x + w - 16, y + 124, FONT.small, PALETTE.warn, 'right');
+    x + w - 16, y + 128, FONT.small, PALETTE.warn, 'right');
 }
 
 function drawPanel(ctx, view) {
@@ -654,7 +659,7 @@ function drawHelp(ctx, view) {
     ['Move & range', 'Blue tiles are where the active warden can move; red outlines are strike range. Hover any enemy for a damage forecast before you commit.'],
     ['Terrain', 'Lanternwood gives cover (-20% to be hit). High crags grant +10% hit and +2 damage. Ash vents burn. Shrines heal. Walls block sight. Only flyers cross the cloudsea.'],
     ['Abilities', 'Every class has a signature ability on cooldown — stun, burn, area nova, heal+shield, guard taunt, gale dash. Keys 1 attack, 2 ability, 3 wait.'],
-    ['Keys', 'Space ends the activation. Tab inspects the next warden. Arrows move the cursor, Enter confirms. Esc cancels. M mutes. H closes this help.'],
+    ['Keys', 'Space ends the activation. Tab inspects the next warden. Arrows move the cursor, Enter confirms. D toggles the enemy danger zone. Esc cancels. M mutes. H closes this help.'],
     ['Winning', 'Rout the Ashen host (or silence the Drowned Bell). Finish under par with everyone standing for three stars.'],
   ];
   let y = 156;
@@ -687,7 +692,7 @@ function drawEndOverlay(ctx, view) {
     ['Damage dealt', battle.damageDealt + ''],
   ];
   stats.forEach(([label, value], i) => {
-    const y = (victory ? 372 : 330) + i * 34;
+    const y = (victory ? 366 : 330) + i * 32;
     text(ctx, label, 480, y, FONT.body, PALETTE.parchmentDim);
     text(ctx, value, 800, y, FONT.body, PALETTE.parchment, 'right');
   });

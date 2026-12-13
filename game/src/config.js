@@ -14,7 +14,7 @@ export const PALETTE = {
   parchment: '#f3e5c3', parchmentDim: '#c9b98f', gold: '#f2b64f', goldBright: '#ffd97a',
   ember: '#ff7a3c', emberDeep: '#d84e2b', teal: '#3fd6c5', tealDeep: '#1f8f86',
   ally: '#57c7ff', allyDeep: '#2470c9', foe: '#ff5d5d', foeDeep: '#b02a3a',
-  moveFill: 'rgba(87,199,255,0.34)', moveEdge: 'rgba(160,225,255,0.9)',
+  moveFill: 'rgba(64,170,255,0.46)', moveEdge: 'rgba(170,230,255,0.95)',
   dangerFill: 'rgba(255,70,70,0.20)', dangerEdge: 'rgba(255,110,110,0.55)',
   aoeFill: 'rgba(255,122,60,0.42)', aoeEdge: '#ffb37a',
   healFill: 'rgba(110,255,170,0.30)', cursor: '#ffe9a8',

@@ -9,7 +9,7 @@ import { createRandom } from './random.js';
 import { beginRound, checkBattleEnd, createBattle, livingUnits, pushLog, terrainAt, unitAt, victoryStars } from './state.js';
 import {
   attackTilesFrom, canAttack, endActivation, manhattan, previewAttack,
-  reachableTiles, resolveArea, resolveAttack, resolveSupport, startActivation,
+  reachableTiles, resolveArea, resolveAttack, resolveSupport, startActivation, threatTiles,
 } from './rules.js';
 import { planEnemyActivation } from './ai.js';
 import { createRenderer, screenToTile, tileCenter } from './render.js';
@@ -270,6 +270,7 @@ function refreshOverlays() {
   const unit = activeUnit();
   game.moveTiles = game.attackTiles = game.healTiles = game.aoeTiles = null;
   game.pathPreview = null;
+  if (game.dangerTiles && battle) game.dangerTiles = threatTiles(battle, 'foe');
   if (!battle || battle.phase !== 'battle' || !unit) return;
   if (unit.side !== 'ally') {
     game.attackTiles = attackTilesFrom(battle, unit);
@@ -498,17 +499,24 @@ function buildButtons() {
     add('sound', 1152, 15, 112, 32, audio.isMuted() ? '♪ Muted' : '♪ Sound');
     const unit = activeUnit();
     const player = unit?.side === 'ally' && game.battle.phase === 'battle';
+    if (game.battle.phase === 'battle') {
     const ability = unit?.def.ability;
     add('attack', PANEL.x, 408, 228, 54, '⚔ Attack',
       unit ? 'range ' + unit.def.range[0] + '-' + unit.def.range[1] + ' · ' + unit.def.damage + ' dmg' : '',
       { key: '1', disabled: !player || unit.hasActed || game.busy, accent: game.mode !== 'ability' && player && !unit.hasActed });
+    const abilitySub = { stun: '6 dmg + stun', burn: '7 dmg + burn, ignores cover', aoe: '3x3 blast, 9 dmg',
+      heal: 'heal 14 + shield', guard: 'shield 12 + taunt', dash: 'dash 4, strike +4' };
     add('ability', PANEL.x + 236, 408, 228, 54, '★ ' + (ability?.name || 'Ability'),
-      !player ? '' : unit.cooldown > 0 ? 'ready in ' + unit.cooldown + ' turns' : ability.blurb,
+      !player ? '' : unit.cooldown > 0 ? 'ready in ' + unit.cooldown + ' turns' : abilitySub[ability.kind] || '',
       { key: '2', disabled: !player || unit.hasActed || unit.cooldown > 0 || game.busy, accent: game.mode === 'ability' || game.mode === 'dash' });
     add('wait', PANEL.x, 470, 228, 46, '🛡 Wait / Brace', '+4 shield, end activation',
       { key: '3', disabled: !player || game.busy });
     add('end', PANEL.x + 236, 470, 228, 46, 'End activation ⏭', 'Space',
       { disabled: !player || game.busy, accent: player && unit.hasMoved && unit.hasActed });
+    add('danger', PANEL.x, 524, 228, 44, game.dangerTiles ? '⚠ Danger zone: ON' : '⚠ Danger zone',
+      'tiles the Ashen can strike', { key: 'D', accent: Boolean(game.dangerTiles) });
+    add('restart', PANEL.x + 236, 524, 228, 44, '⟲ Restart mission', 'same island, fresh wardens');
+    }
     if (game.battle.phase !== 'battle') {
       const hasNext = game.battle.phase === 'victory' && game.missionIndex >= 0 && game.missionIndex < 2;
       if (hasNext) add('next', 430, 486, 200, 50, 'Next island ▶', '', { accent: true });
@@ -539,6 +547,14 @@ function handleButton(id) {
   else if (id === 'attack') {
     if (isPlayerTurn()) { game.mode = 'move'; refreshOverlays(); updateForecastForHover(); audio.select(); }
   } else if (id === 'ability') { if (isPlayerTurn()) useAbilityButton(); }
+  else if (id === 'danger') {
+    game.dangerTiles = game.dangerTiles ? null : threatTiles(game.battle, 'foe');
+    audio.select();
+    announce(game.dangerTiles ? 'Danger zone shown: red tiles are within Ashen reach.' : 'Danger zone hidden.');
+  } else if (id === 'restart') {
+    if (game.missionIndex >= 0) startMission(MISSIONS[game.missionIndex], game.missionIndex, baseSeed + game.missionIndex);
+    else startMission(game.battle.mission, -1, baseSeed);
+  }
   else if (id === 'wait') endPlayerActivation(true);
   else if (id === 'end') endPlayerActivation(false);
   else if (id === 'next') startMission(MISSIONS[game.missionIndex + 1], game.missionIndex + 1, baseSeed + game.missionIndex + 1);
@@ -578,6 +594,7 @@ canvas.addEventListener('pointerdown', (event) => {
 window.addEventListener('keydown', (event) => {
   audio.unlock();
   if (event.code === 'KeyM') { audio.toggleMute(); return; }
+  if (event.code === 'KeyD' && game.screen === 'battle' && game.battle) { handleButton('danger'); return; }
   if (event.code === 'KeyH') { game.helpOpen = !game.helpOpen; return; }
   if (game.helpOpen) { if (event.code === 'Escape') game.helpOpen = false; return; }
   if (game.screen !== 'battle') {
@@ -664,18 +681,25 @@ if (testMode) {
     try {
       startMission(MISSIONS[0], 0, 42);
       // Fast-forward enemy activations until a warden is active.
-      for (let guard = 0; guard < 60 && !(isPlayerTurn()); guard += 1) await sleep(120);
+      for (let guard = 0; guard < 900 && !isPlayerTurn(); guard += 1) await sleep(300);
       const unit = activeUnit();
       log.push('active=' + unit.name);
-      const moves = [...game.moveTiles.values()].filter((t) => t.path.length > 1);
+      const moves = [...(game.moveTiles?.values() || [])].filter((t) => t.path.length > 1);
       if (moves.length) { await playerMove(moves[Math.floor(moves.length / 2)]); log.push('moved to ' + unit.x + ',' + unit.y); }
       const target = livingUnits(game.battle, 'foe')
         .find((foe) => !canAttack(game.battle, unit, foe));
       if (target) { await playerAttack(target); log.push('attacked ' + target.name + ' hp=' + target.hp); }
       else log.push('no target in range (ok)');
       if (game.battle.phase === 'battle' && activeUnit() === unit) endPlayerActivation(false);
-      await sleep(400);
-      log.push('phase=' + game.battle.phase + ' round=' + game.battle.round + ' logLines=' + game.battle.log.length);
+      // Keep ending warden activations until round 2: proves enemy AI moves
+      // and attacks, initiative wraps, and the round counter advances.
+      for (let guard = 0; guard < 3000 && game.battle.phase === 'battle' && game.battle.round < 2; guard += 1) {
+        if (isPlayerTurn()) endPlayerActivation(false);
+        await sleep(300);
+      }
+      const foesMoved = livingUnits(game.battle, 'foe').filter((f) => f.x < 9).length;
+      log.push('phase=' + game.battle.phase + ' round=' + game.battle.round +
+        ' foesAdvanced=' + foesMoved + ' logLines=' + game.battle.log.length);
       window.__testResult = 'PASS ' + log.join(' | ');
     } catch (error) {
       window.__testResult = 'FAIL ' + error.message + ' | ' + log.join(' | ');

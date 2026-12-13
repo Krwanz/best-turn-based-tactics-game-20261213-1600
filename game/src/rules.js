@@ -119,6 +119,8 @@ export function previewAttack(battle, attacker, target, ability = null) {
   if (attackerTerrain.height > targetTerrain.height) raw += 2;
   if (hasStatus(attacker, 'poison')) raw -= 3;
   const damage = Math.max(1, raw - target.def.armor);
+  if (target.def.armor > 0) lines.push(['Armour ' + target.def.armor, raw + ' → ' + damage + ' dmg']);
+  if (attacker.dashBonus) lines.push(['Gale Step momentum', '+' + attacker.dashBonus + ' dmg']);
   return {
     hit, damage, crit: attacker.def.crit, lines,
     kill: damage >= target.hp + target.shield,
